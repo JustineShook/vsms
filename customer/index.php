@@ -18,6 +18,6 @@ include 'includes/header.php';
         <?php include 'includes/mechanics_preview.php'; ?>
         <?php include 'includes/recent_history.php'; ?>
     </div>
-</div>
+</div>  
 
 <?php include 'includes/footer.php'; ?>

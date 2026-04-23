@@ -196,3 +196,24 @@ function markRead(id) {
         if (el) el.classList.remove('unread');
     });
 }
+
+// Get pending requests
+fetch('ajax/mechanic_emergency.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'get_pending' })
+});
+
+// Accept a request
+fetch('ajax/mechanic_emergency.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'accept', request_id: 35, final_cost: 1500 })
+});
+
+// Update status
+fetch('ajax/mechanic_emergency.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'update_status', booking_id: 65, status: 'on_the_way' })
+});

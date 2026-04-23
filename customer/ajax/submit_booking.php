@@ -1,83 +1,93 @@
 <?php
-// ajax/submit_booking.php
-session_start();
-require_once __DIR__ . '/../../config/db.php';
+// ajax/submit_emergency.php
+if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'customer') {
-    echo json_encode(['success'=>false,'message'=>'Unauthorized']); exit;
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']); exit;
 }
 
-$d = json_decode(file_get_contents('php://input'), true);
+require_once __DIR__ . '/../../config/db.php';
 
-$service_type = trim($d['service_type'] ?? '');
-$vehicle_id   = !empty($d['vehicle_id'])  ? (int)$d['vehicle_id']  : null;
-$mechanic_id  = !empty($d['mechanic_id']) ? (int)$d['mechanic_id'] : null;
-$service_date = $d['service_date'] ?? date('Y-m-d H:i:s', strtotime('+1 day'));
-$description  = trim($d['description'] ?? '');
+// ── Read JSON body ────────────────────────────────────────────────────────────
+$raw  = file_get_contents('php://input');
+$data = json_decode($raw, true);
 
-if (!$service_type) {
-    echo json_encode(['success'=>false,'message'=>'Service type required']); exit;
+$latitude          = $data['latitude']          ?? null;
+$longitude         = $data['longitude']         ?? null;
+$issue_description = trim($data['issue_description'] ?? '');
+$vehicle_id        = !empty($data['vehicle_id'])   ? (int)$data['vehicle_id']   : null;
+$service_type      = $data['service_type']         ?? null;   // on-site | towing
+$service_name      = trim($data['service_name']    ?? '');    // e.g. Oil Change
+$estimated_cost    = is_numeric($data['estimated_cost'] ?? '') ? (float)$data['estimated_cost'] : null;
+
+// ── Validate ──────────────────────────────────────────────────────────────────
+if (!$latitude || !$longitude)     { echo json_encode(['success'=>false,'message'=>'Location is required.']);          exit; }
+if (!$issue_description)           { echo json_encode(['success'=>false,'message'=>'Issue description is required.']); exit; }
+if (!$vehicle_id)                  { echo json_encode(['success'=>false,'message'=>'Please select a vehicle.']);        exit; }
+if (!$service_type)                { echo json_encode(['success'=>false,'message'=>'Please choose on-site or towing.']);exit; }
+if (!$service_name)                { echo json_encode(['success'=>false,'message'=>'Please select a service needed.']); exit; }
+
+// ── Verify vehicle belongs to this customer ───────────────────────────────────
+$uid = (int)$_SESSION['user_id'];
+$vc  = $conn->prepare("
+    SELECT cv.id FROM customer_vehicles cv
+    JOIN customers c ON c.id = cv.customer_id
+    WHERE cv.id = ? AND c.user_id = ?
+");
+$vc->execute([$vehicle_id, $uid]);
+if (!$vc->fetch()) {
+    echo json_encode(['success'=>false,'message'=>'Invalid vehicle.']); exit;
 }
 
-// Get customer_id
-$c = $conn->prepare("SELECT id FROM customers WHERE user_id = ?");
-$c->execute([$_SESSION['user_id']]);
-$customer_id = (int)$c->fetchColumn();
+// ── Resolve customer_id ───────────────────────────────────────────────────────
+$cq = $conn->prepare("SELECT id FROM customers WHERE user_id = ?");
+$cq->execute([$uid]);
+$customer_id = (int)$cq->fetchColumn();
 
-if (!$customer_id) {
-    echo json_encode(['success'=>false,'message'=>'Customer not found']); exit;
-}
-
-// Validate vehicle belongs to this customer
-if ($vehicle_id) {
-    $vc = $conn->prepare("SELECT id FROM customer_vehicles WHERE id = ? AND customer_id = ?");
-    $vc->execute([$vehicle_id, $customer_id]);
-    if (!$vc->fetchColumn()) $vehicle_id = null;
-}
-
-// ✅ FIXED: Only check mechanic exists and account is active — remove availability/verified check
-if ($mechanic_id) {
-    $mc = $conn->prepare("
-        SELECT m.id FROM mechanics m
-        JOIN users u ON u.id = m.user_id
-        WHERE m.id = ? AND u.status = 'active'
-    ");
-    $mc->execute([$mechanic_id]);
-    if (!$mc->fetchColumn()) $mechanic_id = null;
-}
-
+// ── Ensure extra columns exist (safe to run repeatedly) ───────────────────────
 try {
-    $stmt = $conn->prepare("
-        INSERT INTO service_bookings
-            (customer_id, mechanic_id, vehicle_id, service_type, problem_description, status, service_date)
-        VALUES (?, ?, ?, ?, ?, 'pending', ?)
-    ");
-    $stmt->execute([$customer_id, $mechanic_id, $vehicle_id, $service_type, $description, $service_date]);
+    $conn->exec("ALTER TABLE customer_emergency_requests
+                 ADD COLUMN IF NOT EXISTS vehicle_id     INT(11)       DEFAULT NULL,
+                 ADD COLUMN IF NOT EXISTS estimated_cost DECIMAL(10,2) DEFAULT NULL,
+                 ADD COLUMN IF NOT EXISTS service_name   VARCHAR(100)  DEFAULT NULL");
+} catch (Exception $e) { /* already exist */ }
 
-    $booking_id = $conn->lastInsertId();
+// ── Insert request ────────────────────────────────────────────────────────────
+$stmt = $conn->prepare("
+    INSERT INTO customer_emergency_requests
+        (customer_id, assigned_mechanic_id, latitude, longitude,
+         issue_description, service_type, status,
+         vehicle_id, estimated_cost, service_name)
+    VALUES (?, NULL, ?, ?, ?, ?, 'pending', ?, ?, ?)
+");
+$stmt->execute([
+    $customer_id,
+    $latitude, $longitude,
+    $issue_description,
+    $service_type,
+    $vehicle_id,
+    $estimated_cost,
+    $service_name,
+]);
 
-    // Notify customer
-    $conn->prepare("
-        INSERT INTO notifications (user_id, message, is_read, type)
-        VALUES (?, ?, 0, 'general')
-    ")->execute([$_SESSION['user_id'], "Your booking for $service_type has been submitted."]);
+// ── Notify customer ───────────────────────────────────────────────────────────
+$conn->prepare("
+    INSERT INTO notifications (user_id, message, type)
+    VALUES (?, 'Your emergency request has been sent. A mechanic will contact you shortly.', 'service')
+")->execute([$uid]);
 
-    // ✅ Notify the chosen mechanic
-    if ($mechanic_id) {
-        $mu = $conn->prepare("SELECT user_id FROM mechanics WHERE id = ?");
-        $mu->execute([$mechanic_id]);
-        $mechanic_user_id = $mu->fetchColumn();
-        if ($mechanic_user_id) {
-            $conn->prepare("
-                INSERT INTO notifications (user_id, message, is_read, type)
-                VALUES (?, ?, 0, 'general')
-            ")->execute([$mechanic_user_id, "New service booking request received for $service_type"]);
-        }
-    }
+// ── Notify all online verified mechanics ─────────────────────────────────────
+$mechs = $conn->query("
+    SELECT user_id FROM mechanics WHERE availability = 'online' AND verified = 'yes'
+")->fetchAll(PDO::FETCH_COLUMN);
 
-    echo json_encode(['success' => true]);
-
-} catch (Exception $e) {
-    echo json_encode(['success'=>false,'message'=>'Database error: '.$e->getMessage()]);
+$nm = $conn->prepare("
+    INSERT INTO notifications (user_id, message, type)
+    VALUES (?, 'New emergency request nearby! Open your dashboard to respond.', 'service')
+");
+foreach ($mechs as $muid) {
+    $nm->execute([$muid]);
 }
+
+echo json_encode(['success' => true]);

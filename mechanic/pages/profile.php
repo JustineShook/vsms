@@ -14,28 +14,40 @@ $_mStmt = $conn->prepare("SELECT id FROM mechanics WHERE user_id = ?");
 $_mStmt->execute([$user_id]);
 $mechanic_id = (int) $_mStmt->fetchColumn();
 
-// Available services
+// Available services — matches service_types table exactly
 $all_services = [
-    'Engine Repair',
     'Oil Change',
-    'AC Service',
-    'General Checkup',
-    'General Maintenance',
+    'Engine Repair',
+    'Engine Diagnostics',
     'Tire Service',
-    'Battery Service',
-    'Brake Service',
+    'Brake Repair',
+    'Wheel Alignment',
+    'Wheel Balancing',
+    'Suspension Repair',
+    'Clutch Repair',
+    'Transmission Repair',
+    'Radiator Repair',
+    'Coolant Flush',
+    'Air Conditioning Repair',
+    'Electrical System Repair',
+    'Lighting Repair',
+    'Air Filter Replacement',
+    'Spark Plug Replacement',
+    'Fuel System Cleaning',
+    'Fuel Pump Replacement',
+    'Gear Oil Change',
+    'Battery Replacement',
+    'Chain Adjustment',
 ];
 
-// Available vehicle types
+// Available vehicle types — matches vehicle_service_types enum exactly
 $all_vehicle_types = [
-    'Motorcycle',
     'Car',
-    'SUV',
-    'Van',
+    'Motorcycle',
     'Truck',
+    'Van',
     'Bus',
-    'ATV',
-    'Electric Vehicle',
+    'SUV',
 ];
 
 // Handle profile update
@@ -462,28 +474,40 @@ function toggleSpecialtyLabel(label) {
 <?php
 function specialtyIcon($service) {
     $icons = [
-        'Engine Repair'       => '🔧',
-        'Oil Change'          => '🛢️',
-        'AC Service'          => '❄️',
-        'General Checkup'     => '🩺',
-        'General Maintenance' => '🔩',
-        'Tire Service'        => '🔄',
-        'Battery Service'     => '🔋',
-        'Brake Service'       => '🛑',
+        'Oil Change'               => '🛢️',
+        'Engine Repair'            => '🔧',
+        'Engine Diagnostics'       => '🔍',
+        'Tire Service'             => '🔄',
+        'Brake Repair'             => '🛑',
+        'Wheel Alignment'          => '↔️',
+        'Wheel Balancing'          => '⚖️',
+        'Suspension Repair'        => '🔩',
+        'Clutch Repair'            => '🔗',
+        'Transmission Repair'      => '⚙️',
+        'Radiator Repair'          => '🌡️',
+        'Coolant Flush'            => '💧',
+        'Air Conditioning Repair'  => '❄️',
+        'Electrical System Repair' => '⚡',
+        'Lighting Repair'          => '💡',
+        'Air Filter Replacement'   => '🌬️',
+        'Spark Plug Replacement'   => '✨',
+        'Fuel System Cleaning'     => '⛽',
+        'Fuel Pump Replacement'    => '⛽',
+        'Gear Oil Change'          => '🛢️',
+        'Battery Replacement'      => '🔋',
+        'Chain Adjustment'         => '🔗',
     ];
     return $icons[$service] ?? '⚙️';
 }
 
 function vehicleIcon($type) {
     $icons = [
-        'Motorcycle'       => '🏍️',
-        'Car'              => '🚗',
-        'SUV'              => '🚙',
-        'Van'              => '🚐',
-        'Truck'            => '🚛',
-        'Bus'              => '🚌',
-        'ATV'              => '🛻',
-        'Electric Vehicle' => '⚡',
+        'Car'        => '🚗',
+        'Motorcycle' => '🏍️',
+        'Truck'      => '🚛',
+        'Van'        => '🚐',
+        'Bus'        => '🚌',
+        'SUV'        => '🚙',
     ];
     return $icons[$type] ?? '🚘';
 }
