@@ -178,6 +178,11 @@ $current_page = basename($_SERVER['PHP_SELF']);
                 <span id="toggleLabel"><?= $isOnline ? 'Online' : 'Go Online' ?></span>
             </button>
 
+            <a href="<?= str_contains($_SERVER['PHP_SELF'], '/pages/') ? 'messages.php' : 'pages/messages.php' ?>"
+                class="nav-link <?= $current_page === 'messages.php' ? 'active' : '' ?>">
+                 <i class="fas fa-comments"></i> Messages
+            </a>  
+
             <!-- Notifications -->
             <div style="position:relative;">
                 <button class="notif-btn" id="notifBtn">
@@ -197,5 +202,7 @@ $current_page = basename($_SERVER['PHP_SELF']);
                     </div>
                 </div>
             </div>
+
+              
         </div>
     </div>

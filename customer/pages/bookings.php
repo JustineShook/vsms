@@ -18,6 +18,7 @@ if ($filter === 'active') {
 
 $stmt = $conn->prepare("
     SELECT sb.*, m.full_name AS mechanic_name, m.phone AS mechanic_phone,
+           m.user_id AS mechanic_user_id,
            cv.brand, cv.model, cv.year, cv.plate_number,
            rr.rating, me.amount
     FROM service_bookings sb
@@ -107,6 +108,15 @@ $label_map = [
                             <i class="fas fa-star"></i> Rate Now
                         </button>
                     <?php endif; ?>
+
+                    <?php if ($b['mechanic_id']): ?>
+                        <a href="messages.php?mechanic_id=<?= (int)$b['mechanic_id'] ?>&booking_id=<?= (int)$b['id'] ?>"
+                           class="btn btn-sm"
+                           style="background:var(--teal);color:#fff;display:inline-flex;align-items:center;gap:.35rem;text-decoration:none;">
+                            <i class="fas fa-comment-dots"></i> Message
+                        </a>
+                    <?php endif; ?>
+
                     <?php if (in_array($b['status'], ['pending', 'accepted'])): ?>
                         <button class="btn btn-danger btn-sm"
                                 onclick="openCancelModal(<?= $b['id'] ?>, '<?= htmlspecialchars($b['service_type'], ENT_QUOTES) ?>')">
@@ -192,6 +202,7 @@ async function submitCancel() {
 document.getElementById('cancelModal').addEventListener('click', function(e) {
     if (e.target === this) closeCancelModal();
 });
+
 document.querySelector('.topbar-greeting').innerHTML =
     'My Bookings <span style="font-size:.85rem;color:var(--text3);font-family:Outfit,sans-serif;font-weight:400;">— manage your service requests</span>';
 document.querySelector('.topbar-date').style.display = 'none';

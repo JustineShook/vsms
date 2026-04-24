@@ -8,7 +8,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'mechanic') {
 require_once __DIR__ . '/../../config/db.php';
 include '../includes/header.php';
 
-// ✅ FIX: Get mechanic_id from session user_id
+// Get mechanic_id from session user_id
 $mc = $conn->prepare("SELECT id FROM mechanics WHERE user_id = ?");
 $mc->execute([$_SESSION['user_id']]);
 $mechanic_id = (int)$mc->fetchColumn();
@@ -37,6 +37,7 @@ if ($filter === 'pending') {
 $stmt = $conn->prepare("
     SELECT sb.id, sb.service_type, sb.service_date, sb.status,
            sb.problem_description, sb.created_at,
+           sb.customer_id,
            c.full_name AS customer_name, c.phone AS customer_phone,
            cv.brand, cv.model, cv.year, cv.plate_number,
            rr.rating, me.amount
@@ -63,7 +64,7 @@ $status_badge = [
     'cancelled'       => 'badge-cancelled',
 ];
 
-// Booking counts per tab (for badges)
+// Booking counts per tab
 $counts = ['all' => 0, 'pending' => 0, 'active' => 0, 'completed' => 0, 'cancelled' => 0];
 $cs = $conn->prepare("
     SELECT
@@ -114,7 +115,7 @@ if ($row) {
                     <?= $v ?>
                     <?php if ($count > 0): ?>
                     <span style="background:<?= $isActive ? 'rgba(255,255,255,.3)' : 'var(--accent)' ?>;
-                                 color:<?= $isActive ? '#fff' : '#fff' ?>;
+                                 color:#fff;
                                  border-radius:99px;padding:0 6px;font-size:.7rem;min-width:18px;text-align:center;">
                         <?= $count ?>
                     </span>
@@ -185,6 +186,16 @@ if ($row) {
                     <!-- Action buttons -->
                     <div style="margin-top:.5rem;display:flex;gap:.35rem;justify-content:flex-end;flex-wrap:wrap;"
                          id="actions-<?= $b['id'] ?>">
+
+                        <!-- Message button — always visible if customer is assigned -->
+                        <?php if ($b['customer_id']): ?>
+                        <a href="messages.php?customer_id=<?= (int)$b['customer_id'] ?>&booking_id=<?= (int)$b['id'] ?>"
+                           class="btn btn-sm"
+                           style="background:var(--accent);color:#fff;display:inline-flex;align-items:center;gap:.35rem;text-decoration:none;">
+                            <i class="fas fa-comment-dots"></i> Message
+                        </a>
+                        <?php endif; ?>
+
                         <?php if ($b['status'] === 'pending'): ?>
                             <button class="btn btn-success btn-sm" onclick="updateBookingStatus(<?= $b['id'] ?>, 'accepted')">
                                 <i class="fas fa-check"></i> Accept
@@ -230,7 +241,6 @@ function updateBookingStatus(bookingId, newStatus) {
     };
     if (!confirm(`Are you sure you want to ${labels[newStatus] ?? newStatus} this booking?`)) return;
 
-    // Disable all buttons in this booking row
     document.querySelectorAll(`#actions-${bookingId} button`).forEach(b => b.disabled = true);
 
     fetch('../../ajax/update_booking_status.php', {
@@ -241,7 +251,6 @@ function updateBookingStatus(bookingId, newStatus) {
     .then(r => r.json())
     .then(data => {
         if (data.success) {
-            // Reload to reflect updated state and counts
             location.reload();
         } else {
             alert('Error: ' + (data.message ?? 'Could not update status.'));

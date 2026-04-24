@@ -164,6 +164,12 @@
             <button class="btn btn-red btn-sm" id="openEmergencyBtn">
                 <i class="fas fa-ambulance"></i> Emergency
             </button>
+            
+            <a href="<?= str_contains($_SERVER['PHP_SELF'], '/pages/') ? 'messages.php' : 'pages/messages.php' ?>"
+                class="nav-link <?= $current_page === 'messages.php' ? 'active' : '' ?>">
+                 <i class="fas fa-comments"></i> Messages
+            </a>
+
 
             <!-- Notifications -->
             <div class="notif-wrap">
